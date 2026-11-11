@@ -36,7 +36,7 @@ struct person {
     obj["handle"] = handle; // NOLINT
     obj["online"] = online; // NOLINT
     if (!online) {
-      obj["last_seen"] = last_seen; // NOLINT
+      obj["lastSeen"] = last_seen; // NOLINT
     }
     return obj;
   }

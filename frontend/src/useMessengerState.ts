@@ -86,6 +86,19 @@ if (typeof window !== 'undefined') {
   }).zunoRefresh = (scope?: RefreshScope) => refresh(scope)
 }
 
+const now = ref(Date.now())
+
+if (typeof window !== 'undefined') {
+  window.setInterval(() => {
+    now.value = Date.now()
+  }, 30_000)
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden)
+      now.value = Date.now()
+  })
+}
+
 const activeChatId = ref<string | null>(null)
 const filter = ref<FilterId>('all')
 const search = ref('')
@@ -147,7 +160,7 @@ const presenceLabel = computed<string>(() => {
     return ''
   if (contact.online)
     return 'Online'
-  return formatLastSeen(contact.lastSeen)
+  return formatLastSeen(contact.lastSeen, new Date(now.value))
 })
 
 const introText = computed<string>(() => {

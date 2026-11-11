@@ -57,11 +57,10 @@ export function formatDateLabel(timestamp: number): string {
     : `${month} ${day}, ${date.getFullYear()}`
 }
 
-export function formatLastSeen(timestamp?: number | null): string {
+export function formatLastSeen(timestamp?: number | null, now: Date = new Date()): string {
   if (!timestamp) return 'Offline'
 
   const date = new Date(timestamp)
-  const now = new Date()
   const diff = now.getTime() - date.getTime()
 
   if (diff < 60_000) return 'Last seen just now'
