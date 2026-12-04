@@ -168,9 +168,9 @@ watch(() => activeMessages.value.length, () => {
             >
               <div class="message-stack">
                 <div class="bubble">
-                  <div v-if="item.message.replyTo" class="reply-quote">
-                    <strong>{{ senderNameFor(item.message.replyTo.senderId) }}</strong>
-                    <span>{{ item.message.replyTo.text }}</span>
+                  <div v-if="item.message.replyToId" class="reply-quote">
+                    <strong>{{ senderNameFor(activeMessages.find(el => el.id === item.message.replyToId)!.senderId) }}</strong>
+                    <span>{{ activeMessages.find(el => el.id === item.message.replyToId)?.text }}</span>
                   </div>
 
                   <p class="text">{{ item.message.text }}</p>

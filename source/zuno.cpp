@@ -2,6 +2,8 @@
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -17,6 +19,9 @@
 #include <librats/subsystems/message_json.h>
 #include <librats/subsystems/reconnection.h>
 #include <librats/util/json.h>
+#include <librats/util/logger.h>
+
+#include <uuid.h>
 
 namespace zuno {
 
@@ -50,7 +55,7 @@ zuno::zuno(node_config config)
         bool changed = false;
         {
           const std::scoped_lock lock(m_mutex);
-          const auto hex = from.short_hex();
+          const auto hex = from.to_hex();
           for (auto &p : m_peers) {
             if (p.id == hex) {
               p.name = j.value("name", "");
@@ -65,11 +70,17 @@ zuno::zuno(node_config config)
         }
       });
 
+  m_node.json()->on(
+      "message",
+      [this](const librats::PeerId &from, const librats::Json &j) -> void {
+
+      });
+
   m_node.on_peer_connected([this](const librats::Peer &peer) -> void {
     {
       const std::scoped_lock lock(m_mutex);
       person p;
-      p.id = peer.id().short_hex();
+      p.id = peer.id().to_hex();
       p.online = true;
       m_peers.push_back(std::move(p));
     }
@@ -81,7 +92,7 @@ zuno::zuno(node_config config)
       [this](const librats::PeerId &id, librats::CloseReason) -> void {
         {
           const std::scoped_lock lock(m_mutex);
-          const auto hex = id.short_hex();
+          const auto hex = id.to_hex();
           for (auto &p : m_peers) {
             if (p.id == hex) {
               p.online = false;
@@ -98,15 +109,73 @@ zuno::zuno(node_config config)
   }
 }
 
-zuno::~zuno() { m_node.stop(); }
+zuno::~zuno() {
+  m_node.stop();
+
+  auto dir = std::filesystem::path(m_config.data_dir) / "messages";
+
+  std::error_code ec;
+  std::filesystem::create_directories(dir, ec);
+  if (ec) {
+    librats::Logger::getInstance().log(librats::LogLevel::ERROR, "zuno",
+                                       "failed to create directory");
+    return;
+  }
+
+  for (auto &[chat_id, messages] : m_messages) {
+    auto file_path = dir / chat_id;
+    std::ofstream out(file_path, std::ios::binary | std::ios::trunc);
+    if (!out) {
+      librats::Logger::getInstance().log(librats::LogLevel::ERROR, "zuno",
+                                         "failed to open file " +
+                                             file_path.string());
+      continue;
+    }
+    auto content = librats::Json::array();
+    for (const auto &message : messages) {
+      content.push_back(message.to_json());
+    }
+    out << content.dump();
+  }
+}
 
 auto zuno::get_peers() const -> std::vector<person> {
   const std::scoped_lock lock(m_mutex);
   return m_peers;
 }
+
+auto zuno::get_chats() const -> std::vector<chat> { return m_chats; }
+
+auto zuno::get_message(const std::string &chat_id) -> std::vector<message> {
+  if (m_messages.contains(chat_id)) {
+    return m_messages[chat_id];
+  }
+  return {};
+}
+
+void zuno::send_message(const std::string &chat_id, std::string text) {
+  if (!m_messages.contains(chat_id)) {
+    librats::Logger::getInstance().log(librats::LogLevel::ERROR, "zuno",
+                                       "chat " + chat_id + " doesn't exists");
+    return;
+  }
+
+  const auto msg = message{
+      .id = std::to_string(m_msg_seq++),
+      .sender_id = m_node.local_id().to_hex(),
+      .text = std::move(text),
+      .created_at = now_ms(),
+      .status = message_status::sent,
+  };
+
+  m_messages[chat_id].push_back(msg);
+
+  m_node.json()->send("message", msg.to_json());
+}
+
 auto zuno::get_profile() const -> person {
   return {
-      .id = m_node.local_id().short_hex(),
+      .id = m_node.local_id().to_hex(),
       .name = m_config.name,
       .handle = m_config.handler,
       .online = true,

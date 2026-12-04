@@ -40,9 +40,16 @@ FetchContent_Declare(
         GIT_REPOSITORY https://github.com/webui-dev/webui
         GIT_TAG main
 )
-FetchContent_MakeAvailable(webui)
 
-target_link_libraries(zuno_exe PRIVATE webui)
+FetchContent_Declare(
+        stduuid SYSTEM
+        GIT_REPOSITORY https://github.com/mariusbancila/stduuid.git
+        GIT_TAG master
+)
+
+FetchContent_MakeAvailable(webui stduuid)
+
+target_link_libraries(zuno_exe PRIVATE webui stduuid)
 
 include(cmake/generate_vfs.cmake)
 if (zuno_DEVELOPER_MODE)

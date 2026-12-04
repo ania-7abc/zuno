@@ -6,11 +6,6 @@ export interface Person {
   lastSeen?: number
 }
 
-export interface MessageReply {
-  senderId: string
-  text: string
-}
-
 export type MessageStatus = 'sent' | 'read'
 
 export interface Message {
@@ -19,7 +14,7 @@ export interface Message {
   text: string
   createdAt: number
   status: MessageStatus
-  replyTo?: MessageReply
+  replyToId?: string
 }
 
 export interface Chat {
